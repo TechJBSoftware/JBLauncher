@@ -1,0 +1,33 @@
+[package]
+name = "jb-launcher"
+version = "0.1.0"
+description = "Barra de comandos contextual para archivos"
+authors = ["JB Software"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tracing = "0.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# zip / sevenz-rust se añadirán en Fase 2 (extracción de archivos).
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
