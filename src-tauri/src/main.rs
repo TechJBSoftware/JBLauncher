@@ -4,14 +4,19 @@ mod commands;
 mod models;
 mod platform;
 mod services;
+mod state;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutEvent, ShortcutState};
 
+use state::AppState;
+
 fn main() {
+    let app_state = AppState::new();
     tauri::Builder::default()
+        .manage(app_state)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_bar(app, Vec::new());
         }))
@@ -67,6 +72,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::context::plan_context,
             commands::actions::run_action,
+            commands::actions::cancel_action,
+            commands::history::get_history,
+            commands::history::clear_history,
         ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar JB Launcher");

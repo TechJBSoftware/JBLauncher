@@ -7,3 +7,14 @@ export type ProgressEvent =
   | { kind: 'progress'; percent: number; message: string }
   | { kind: 'finished'; output: string }
   | { kind: 'failed'; message: string };
+
+export type HistoryEntry = {
+  id: string;
+  timestamp: number;
+  actionId: string;
+  actionLabel: string;
+  files: string[];
+  output: string;
+  status: string;
+  durationMs: number;
+};

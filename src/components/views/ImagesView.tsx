@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { runAction } from "../../lib/api";
-import type { ProgressEvent } from "./lib/types";
+import type { ProgressEvent } from "../../lib/types";
 import { open } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
@@ -9,13 +9,6 @@ interface CacheProps {
   picturesSelected: string[];
 }
 
-interface ImageInfoResult {
-  width?: number;
-  height?: number;
-  size_bytes?: number;
-  format?: string;
-  [key: string]: unknown;
-}
 
 const Cache = ({ isTherePictures, picturesSelected }: CacheProps) => {
   const [infoByPath, setInfoByPath] = useState<Record<string, string>>({});
@@ -178,7 +171,7 @@ const Options = ({ modeToConvert, onChangeMode, picturesSelected, onChangePictur
     setEstado("Converting...");
 
     try {
-      const resultado = await runAction(
+      await runAction(
         modeToConvert,
         picturesSelected,
         (event: ProgressEvent) => {

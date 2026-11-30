@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import { AppRoute, useGlobalContext } from "../ctx";
 
 import Bar from "./Bar";
@@ -22,7 +23,7 @@ const VIEWS: Record<AppRoute, ReactNode> = {
 };
 
 const FullView = () => {
-  const { isDark,  userInfo, toggleTheme, currentRoute } = useGlobalContext();
+  const { isDark, currentRoute } = useGlobalContext();
   const theme = isDark ? "bg-neutral-800 text-white" : "bg-gray-50 text-black";
 
   return (

@@ -1,6 +1,8 @@
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tauri::ipc::Channel;
 
 use crate::models::ProgressEvent;
@@ -10,6 +12,7 @@ pub fn execute(
     action: &str,
     paths: &[String],
     tx: &Channel<ProgressEvent>,
+    cancel: Option<Arc<AtomicBool>>,
 ) -> Result<String, String> {
     if paths.is_empty() {
         return Err("No hay archivos seleccionados".into());
@@ -30,29 +33,29 @@ pub fn execute(
         }
 
         // Imágenes
-        "convert-png" => convert_images(paths, "png", tx)?,
-        "convert-jpg" => convert_images(paths, "jpg", tx)?,
-        "convert-webp" => convert_images(paths, "webp", tx)?,
-        "strip-exif" => convert_images(paths, "clean", tx)?,
-        "compress-image" => compress_images(paths, tx)?,
-        "resize-image" => resize_images(paths, tx)?,
+        "convert-png" => convert_images(paths, "png", tx, &cancel)?,
+        "convert-jpg" => convert_images(paths, "jpg", tx, &cancel)?,
+        "convert-webp" => convert_images(paths, "webp", tx, &cancel)?,
+        "strip-exif" => convert_images(paths, "clean", tx, &cancel)?,
+        "compress-image" => compress_images(paths, tx, &cancel)?,
+        "resize-image" => resize_images(paths, tx, &cancel)?,
         "image-info" => image_info(paths)?,
 
         // Archivos
-        "extract-here" => extract_archives(paths, false, tx)?,
-        "extract-folder" => extract_archives(paths, true, tx)?,
-        "create-zip" => create_zip(paths, tx)?,
+        "extract-here" => extract_archives(paths, false, tx, &cancel)?,
+        "extract-folder" => extract_archives(paths, true, tx, &cancel)?,
+        "create-zip" => create_zip(paths, tx, &cancel)?,
         "archive-info" => archive_info(paths)?,
 
         // Texto / datos
-        "pretty-json" => format_json(paths, true, tx)?,
-        "minify-json" => format_json(paths, false, tx)?,
+        "pretty-json" => format_json(paths, true, tx, &cancel)?,
+        "minify-json" => format_json(paths, false, tx, &cancel)?,
         "count-words" => count_words(paths)?,
-        "to-utf8" => to_utf8(paths, tx)?,
-        "rename-clean" => rename_clean(paths, tx)?,
+        "to-utf8" => to_utf8(paths, tx, &cancel)?,
+        "rename-clean" => rename_clean(paths, tx, &cancel)?,
 
         // Hash
-        "hash-sha256" => hash_sha256(paths, tx)?,
+        "hash-sha256" => hash_sha256(paths, tx, &cancel)?,
 
         // Información genérica
         "file-info" => file_info(paths)?,
@@ -81,9 +84,12 @@ pub fn execute(
 
 // ---------- Imágenes ----------
 
-fn convert_images(paths: &[String], mode: &str, tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn convert_images(paths: &[String], mode: &str, tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let img = image::open(src).map_err(|e| format!("{}: {e}", src.display()))?;
 
@@ -112,9 +118,12 @@ fn convert_images(paths: &[String], mode: &str, tx: &Channel<ProgressEvent>) -> 
     Ok(outputs.join(" | "))
 }
 
-fn compress_images(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn compress_images(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let img = image::open(src).map_err(|e| format!("{}: {e}", src.display()))?;
         let dst = unique(&with_stem_suffix(src, "_compressed"));
@@ -131,9 +140,12 @@ fn compress_images(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<Stri
     Ok(outputs.join(" | "))
 }
 
-fn resize_images(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn resize_images(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let img = image::open(src).map_err(|e| format!("{}: {e}", src.display()))?;
         let resized = img.thumbnail(1920, 1920);
@@ -167,9 +179,12 @@ fn image_info(paths: &[String]) -> Result<String, String> {
 
 // ---------- Archivos ----------
 
-fn extract_archives(paths: &[String], into_folder: bool, tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn extract_archives(paths: &[String], into_folder: bool, tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let ext = src.extension().unwrap_or_default().to_string_lossy().to_lowercase();
         let parent = src.parent().unwrap_or_else(|| Path::new("."));
@@ -216,7 +231,7 @@ fn extract_archives(paths: &[String], into_folder: bool, tx: &Channel<ProgressEv
     Ok(outputs.join(" | "))
 }
 
-fn create_zip(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn create_zip(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let first = Path::new(&paths[0]);
     let parent = first.parent().unwrap_or_else(|| Path::new("."));
     let dst = unique(&parent.join("archivo.zip"));
@@ -227,6 +242,9 @@ fn create_zip(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, S
         .compression_method(zip::CompressionMethod::Deflated);
 
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let name = src.file_name().unwrap_or_default().to_string_lossy();
         if src.is_file() {
@@ -259,9 +277,12 @@ fn archive_info(paths: &[String]) -> Result<String, String> {
 
 // ---------- Texto / datos ----------
 
-fn format_json(paths: &[String], pretty: bool, tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn format_json(paths: &[String], pretty: bool, tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let content = fs::read_to_string(src).map_err(|e| e.to_string())?;
         let value: serde_json::Value = serde_json::from_str(&content).map_err(|e| e.to_string())?;
@@ -299,9 +320,12 @@ fn count_words(paths: &[String]) -> Result<String, String> {
     Ok(lines.join(" | "))
 }
 
-fn to_utf8(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn to_utf8(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let bytes = fs::read(src).map_err(|e| e.to_string())?;
         let text = String::from_utf8_lossy(&bytes);
@@ -315,9 +339,12 @@ fn to_utf8(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, Stri
     Ok(outputs.join(" | "))
 }
 
-fn rename_clean(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn rename_clean(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut outputs = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
         let src = Path::new(raw);
         let parent = src.parent().unwrap_or_else(|| Path::new("."));
         let stem = src.file_stem().unwrap_or_default().to_string_lossy();
@@ -361,12 +388,21 @@ fn rename_clean(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String,
 
 // ---------- Hash ----------
 
-fn hash_sha256(paths: &[String], tx: &Channel<ProgressEvent>) -> Result<String, String> {
+fn hash_sha256(paths: &[String], tx: &Channel<ProgressEvent>, cancel: &Option<Arc<AtomicBool>>) -> Result<String, String> {
     let mut lines = Vec::new();
     for (i, raw) in paths.iter().enumerate() {
-        let bytes = fs::read(raw).map_err(|e| e.to_string())?;
+        if cancel.as_ref().map(|c| c.load(Ordering::SeqCst)).unwrap_or(false) {
+            return Err("Operación cancelada".into());
+        }
+        let file = fs::File::open(raw).map_err(|e| e.to_string())?;
+        let mut reader = BufReader::new(file);
         let mut hasher = Sha256::new();
-        hasher.update(&bytes);
+        let mut buf = [0u8; 65536];
+        loop {
+            let n = reader.read(&mut buf).map_err(|e| e.to_string())?;
+            if n == 0 { break; }
+            hasher.update(&buf[..n]);
+        }
         let hex = format!("{:x}", hasher.finalize());
         lines.push(format!(
             "{}: {}",
