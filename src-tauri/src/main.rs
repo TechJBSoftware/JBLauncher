@@ -19,7 +19,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             app.global_shortcut().on_shortcut(
-                "Alt+Space",
+                "Alt+C",
                 |app, _shortcut, event: ShortcutEvent| {
                     if event.state != ShortcutState::Pressed {
                         return;
@@ -57,7 +57,8 @@ fn main() {
 
             // La ventana ya se crea desde tauri.conf.json con label "main".
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.hide();
+                let _ = window.show();
+                let _ = window.center();
             }
 
             Ok(())

@@ -1,17 +1,1 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-:root {
-  color-scheme: dark;
-  font-family: Inter, Geist, system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  background: transparent;
-  overflow: hidden;
-}
+@import "tailwindcss";
