@@ -12,7 +12,7 @@ namespace core{
         ioError // Generic fail
     };
 
-    // struct to return the code and a message to better identification
+    // struct to return the error code and a message to better identification
     struct Error{
         ErrorCode code{ErrorCode::unknown};
 
