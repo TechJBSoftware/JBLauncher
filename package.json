@@ -2,6 +2,13 @@
   "name": "jb-launcher",
   "private": true,
   "version": "0.2.0",
+  "description": "Contextual command bar for files on Windows: convert, compress, extract, hash and clean up files from a single native app",
+  "author": "JB Software",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TechJBSoftware/JBLauncher.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
