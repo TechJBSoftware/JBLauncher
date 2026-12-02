@@ -62,7 +62,7 @@ Builds are distributed from the JB Software website: **[getjbsoftware.com/es/dow
 ### Build from source
 
 ```bash
-git clone https://github.com/TechJBSoftware/JBLauncher
+git clone https://github.com/getjbsoftware/JBLauncher
 cd JBLauncher
 
 npm install
@@ -116,7 +116,7 @@ See [RELEASE_NOTES.md](RELEASE_NOTES.md) for what shipped in v0.2.0.
 ## Contributing
 
 ```bash
-git clone https://github.com/TechJBSoftware/JBLauncher
+git clone https://github.com/getjbsoftware/JBLauncher
 cd JBLauncher
 git checkout -b feature/your-idea
 npm install
